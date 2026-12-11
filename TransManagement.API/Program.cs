@@ -3,6 +3,7 @@ using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.DataProtection;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -120,6 +121,12 @@ builder.Services.AddControllers()
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddHealthChecks();
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.KnownNetworks.Clear();
+    options.KnownProxies.Clear();
+});
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
@@ -166,15 +173,17 @@ app.Logger.LogInformation(
     !string.IsNullOrWhiteSpace(loadedEmailOptions.SenderEmail) || !string.IsNullOrWhiteSpace(loadedEmailOptions.Username),
     !string.IsNullOrWhiteSpace(loadedEmailOptions.AppPassword));
 
-if (app.Environment.IsDevelopment() &&
-    app.Configuration.GetValue<bool>("Database:SeedDevelopmentData"))
+var autoMigrate = app.Configuration.GetValue<bool>("Database:AutoMigrate");
+var seedDevData = app.Configuration.GetValue<bool>("Database:SeedDevelopmentData");
+if (autoMigrate || (app.Environment.IsDevelopment() && seedDevData))
 {
-    await app.Services.InitializeDevelopmentDatabaseAsync();
+    await app.Services.InitializeDatabaseAsync(seedSampleData: seedDevData);
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 
-if (app.Environment.IsDevelopment())
+if (app.Environment.IsDevelopment() || app.Configuration.GetValue<bool>("Swagger:Enabled"))
 {
     app.UseSwagger();
     app.UseSwaggerUI(options =>
@@ -184,7 +193,10 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+if (!app.Configuration.GetValue<bool>("Http:DisableHttpsRedirection"))
+{
+    app.UseHttpsRedirection();
+}
 
 app.UseAuthentication();
 app.UseAuthorization();

@@ -1,0 +1,85 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: transflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-trans_management}
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-TransFlow_Postgres_2026!}
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - transflow-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-postgres} -d $${POSTGRES_DB:-trans_management}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  api:
+    build:
+      context: .
+      dockerfile: TransManagement.API/Dockerfile
+    container_name: transflow-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      ASPNETCORE_ENVIRONMENT: ${ASPNETCORE_ENVIRONMENT:-Production}
+      ASPNETCORE_URLS: http://+:8080
+      Http__DisableHttpsRedirection: "true"
+      Swagger__Enabled: ${SWAGGER_ENABLED:-true}
+      Database__AutoMigrate: ${DATABASE_AUTO_MIGRATE:-true}
+      Database__SeedDevelopmentData: ${DATABASE_SEED_SAMPLE_DATA:-true}
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=${POSTGRES_DB:-trans_management};Username=${POSTGRES_USER:-postgres};Password=${POSTGRES_PASSWORD:-TransFlow_Postgres_2026!}
+      Jwt__Issuer: ${JWT_ISSUER:-TransManagement.API}
+      Jwt__Audience: ${JWT_AUDIENCE:-TransManagement.Client}
+      Jwt__SecretKey: ${JWT_SECRET_KEY:-TransFlow_Docker_Local_Dev_Jwt_Signing_Key_2026_Replace_In_Prod!}
+      DevelopmentAdmin__Email: ${ADMIN_EMAIL:-admin@transflow.local}
+      DevelopmentAdmin__Password: ${ADMIN_PASSWORD:-Admin@12345}
+      DevelopmentAdmin__FullName: ${ADMIN_FULL_NAME:-TransFlow Administrator}
+      Email__Host: ${EMAIL_HOST:-smtp.gmail.com}
+      Email__Port: ${EMAIL_PORT:-587}
+      Email__EnableSsl: ${EMAIL_ENABLE_SSL:-true}
+      Email__SenderName: ${EMAIL_SENDER_NAME:-TransManagement}
+      Email__SenderEmail: ${EMAIL_SENDER_EMAIL:-vuduongkim261105@gmail.com}
+      Email__Username: ${EMAIL_USERNAME:-vuduongkim261105@gmail.com}
+      Email__AppPassword: ${EMAIL_APP_PASSWORD:-}
+      AiAssistant__Enabled: ${AI_ENABLED:-true}
+      AiAssistant__Provider: ${AI_PROVIDER:-Gemini}
+      AiAssistant__ApiKey: ${GEMINI_API_KEY:-}
+      AiAssistant__Model: ${GEMINI_MODEL:-gemini-2.5-flash}
+      AiAssistant__BotName: ${AI_BOT_NAME:-Trợ lý AI TransFlow}
+    ports:
+      - "${API_PORT:-5092}:8080"
+    volumes:
+      - api_keys:/app/.keys
+    networks:
+      - transflow-net
+
+  web:
+    build:
+      context: ./TransManagement.Web
+      dockerfile: Dockerfile
+    container_name: transflow-web
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-3000}:80"
+    networks:
+      - transflow-net
+
+volumes:
+  postgres_data:
+  api_keys:
+
+networks:
+  transflow-net:
+    driver: bridge

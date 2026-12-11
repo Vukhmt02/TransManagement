@@ -10,8 +10,14 @@ namespace TransManagement.Infrastructure.Persistence;
 
 public static class DevelopmentDatabaseInitializer
 {
-    public static async Task InitializeDevelopmentDatabaseAsync(
+    public static Task InitializeDevelopmentDatabaseAsync(
         this IServiceProvider services,
+        CancellationToken cancellationToken = default) =>
+        services.InitializeDatabaseAsync(seedSampleData: true, cancellationToken);
+
+    public static async Task InitializeDatabaseAsync(
+        this IServiceProvider services,
+        bool seedSampleData = false,
         CancellationToken cancellationToken = default)
     {
         await using var scope = services.CreateAsyncScope();
@@ -37,7 +43,7 @@ public static class DevelopmentDatabaseInitializer
 
         var adminEmail = configuration["DevelopmentAdmin:Email"];
         var adminPassword = configuration["DevelopmentAdmin:Password"];
-        var adminFullName = configuration["DevelopmentAdmin:FullName"] ?? "Development Administrator";
+        var adminFullName = configuration["DevelopmentAdmin:FullName"] ?? "System Administrator";
 
         if (!string.IsNullOrWhiteSpace(adminEmail) && !string.IsNullOrWhiteSpace(adminPassword))
         {
@@ -56,7 +62,7 @@ public static class DevelopmentDatabaseInitializer
                 if (!createAdminResult.Succeeded)
                 {
                     var errors = string.Join(" ", createAdminResult.Errors.Select(error => error.Description));
-                    throw new InvalidOperationException($"Could not create development administrator: {errors}");
+                    throw new InvalidOperationException($"Could not create administrator: {errors}");
                 }
             }
 
@@ -69,6 +75,11 @@ public static class DevelopmentDatabaseInitializer
                     throw new InvalidOperationException($"Could not assign the Admin role: {errors}");
                 }
             }
+        }
+
+        if (!seedSampleData)
+        {
+            return;
         }
 
         if (!await dbContext.Customers.AnyAsync(cancellationToken))

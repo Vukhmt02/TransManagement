@@ -107,13 +107,42 @@ TransManagement/
 | **AI & NLU** | Google Gemini API (`gemini-2.0-flash` / `gemini-2.5-flash`) + Built-in Vietnamese Domain NLU Engine |
 | **Authentication & Security** | ASP.NET Core Identity, JWT Bearer, Rotating Refresh Tokens (SHA-256), Salted Email OTP (`FixedTimeEquals`), Real-time `SecurityStamp` validation |
 | **Frontend** | React 18, TypeScript, Vite, SignalR Client (`@microsoft/signalr`), OpenStreetMap |
+| **DevOps & Containerization** | Docker, Docker Compose, Nginx (SPA + Reverse Proxy cho REST & SignalR WebSockets) |
 | **Testing** | xUnit, Coverlet |
 
 ---
 
 ## 🚀 Hướng dẫn Cài đặt & Chạy dự án (Getting Started)
 
-### 1. Yêu cầu hệ thống (Prerequisites)
+### 🐳 Cách 1: Chạy nhanh bằng Docker Compose (Khuyên dùng)
+
+Yêu cầu duy nhất: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```powershell
+# 1. Tạo file biến môi trường từ file mẫu (tùy chỉnh GEMINI_API_KEY / EMAIL_APP_PASSWORD nếu cần)
+Copy-Item .env.example .env
+
+# 2. Build và khởi chạy toàn bộ hệ thống (PostgreSQL + .NET 8 API + React/Nginx)
+docker compose up -d --build
+```
+
+Sau khi các container chuyển sang trạng thái `healthy`:
+* **Giao diện Web (Nginx Reverse Proxy):** `http://localhost:3000`
+* **Swagger API Docs:** `http://localhost:3000/swagger` (hoặc `http://localhost:5092/swagger`)
+* **Health Check:** `http://localhost:3000/health`
+* **Tài khoản Admin mặc định:** `admin@transflow.local` / `Admin@12345`
+
+```powershell
+# Xem log hoạt động hoặc dừng hệ thống
+docker compose logs -f api
+docker compose down
+```
+
+---
+
+### 💻 Cách 2: Chạy trực tiếp trên máy Local (Manual Setup)
+
+#### 1. Yêu cầu hệ thống (Prerequisites)
 * [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
 * [PostgreSQL 15+](https://www.postgresql.org/download/)
 * [Node.js 20+](https://nodejs.org/)
